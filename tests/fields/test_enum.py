@@ -1,10 +1,12 @@
 from enum import IntEnum
 
 import pytest
+from typing_extensions import assert_type
 
 from tests import testmodels
 from tortoise.exceptions import ConfigurationError, IntegrityError
 from tortoise.fields import CharEnumField, IntEnumField
+from tortoise.fields.data import IntEnumFieldInstance
 from tortoise.transactions import in_transaction
 
 
@@ -94,6 +96,15 @@ async def test_int_enum_values_list(db):
     obj1 = await testmodels.EnumFields.create(service=3)
     values = await testmodels.EnumFields.get(id=obj1.id).values_list("service", flat=True)
     assert values == testmodels.Service.system_administration
+
+
+def test_int_enum_field_typing() -> None:
+    fld = IntEnumField(testmodels.Service)
+    assert_type(fld, IntEnumFieldInstance[testmodels.Service])
+    assert_type(fld.enum_type, type[testmodels.Service])
+    value = fld.to_python_value(2)
+    assert_type(value, testmodels.Service | None)
+    assert value is testmodels.Service.database_design
 
 
 def test_int_enum_char_fails():

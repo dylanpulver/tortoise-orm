@@ -8,7 +8,7 @@ import warnings
 from collections.abc import Callable
 from decimal import Decimal, InvalidOperation, getcontext
 from enum import Enum, IntEnum
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, overload
 from uuid import UUID, uuid4
 
 from pypika_tortoise import functions
@@ -39,9 +39,9 @@ if TYPE_CHECKING:  # pragma: nocoverage
     import sys
 
     if sys.version_info >= (3, 11):
-        from typing import Unpack
+        from typing import Self, Unpack
     else:
-        from typing_extensions import Unpack
+        from typing_extensions import Self, Unpack
 
     from ..models import Model
     from .base import FieldKwargs, FieldKwargsCommon, FieldKwargsNoPk, JSONFieldKwargs
@@ -1083,36 +1083,57 @@ class BinaryField(Field[T_BINARY], bytes):  # type: ignore[misc]
         SQL_TYPE = "VARBINARY(MAX)"
 
 
-class IntEnumFieldInstance(SmallIntField):
+IntEnumType = TypeVar("IntEnumType", bound=IntEnum)
+
+
+class IntEnumMixin(Generic[IntEnumType]):
+    constraints: dict[str, int]
+    validate: Callable[[Any], None]
+
+    if TYPE_CHECKING:
+
+        @overload
+        def __get__(self, instance: None, owner: type[Model]) -> Self: ...
+
+        @overload
+        def __get__(self, instance: Model, owner: type[Model]) -> IntEnumType: ...
+
+        def __get__(self, instance: Model | None, owner: type[Model]) -> Self | IntEnumType: ...
+
+        def __set__(self, instance: Model, value: IntEnumType) -> None: ...
+
     def __init__(
         self,
-        enum_type: type[IntEnum],
+        enum_type: type[IntEnumType],
         description: str | None = None,
         generated: bool | None = None,
         **kwargs: Any,
     ) -> None:
         # Validate values
-        minimum = 1 if generated else -32768
+        field_cls = self.__class__.__name__.replace("Instance", "")
+        minimum = 1 if generated else self.constraints["ge"]
+        maximum = self.constraints["le"]
         for item in enum_type:
             try:
                 value = int(item.value)
             except (TypeError, ValueError) as e:
-                raise ConfigurationError("IntEnumField only supports integer enums!") from e
-            if not minimum <= value < 32768:
+                raise ConfigurationError(f"{field_cls} only supports integer enums!") from e
+            if not minimum <= value <= maximum:
                 raise ConfigurationError(
-                    f"The valid range of IntEnumField's values is {minimum}..32767!"
+                    f"The valid range of {field_cls}'s values is {minimum}..{maximum}!"
                 )
 
         # Automatic description for the field if not specified by the user
         if description is None:
             description = "\n".join(f"{e.name}: {int(e.value)}" for e in enum_type)[:2048]
 
+        kwargs["description"] = description
         if generated is not None:
             kwargs["generated"] = generated
-        super().__init__(description=description, **kwargs)
+        super().__init__(**kwargs)
         self.enum_type = enum_type
 
-    def to_python_value(self, value: int | None) -> IntEnum | None:
+    def to_python_value(self, value: int | None) -> IntEnumType | None:
         return self.enum_type(value) if value is not None else None
 
     def to_db_value(self, value: IntEnum | None | int, instance: type[Model] | Model) -> int | None:
@@ -1124,14 +1145,15 @@ class IntEnumFieldInstance(SmallIntField):
         return value
 
 
-IntEnumType = TypeVar("IntEnumType", bound=IntEnum)
+class IntEnumFieldInstance(IntEnumMixin[IntEnumType], SmallIntField):
+    pass
 
 
 def IntEnumField(
     enum_type: type[IntEnumType],
     description: str | None = None,
     **kwargs: Any,
-) -> Field[IntEnumType]:
+) -> IntEnumFieldInstance[IntEnumType]:
     """
     Enum Field
 
