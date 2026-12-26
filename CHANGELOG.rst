@@ -10,6 +10,10 @@ Changelog
 Unreleased
 ----------
 
+Added
+^^^^^
+- ``IntEnumField`` is now typed with its enum: ``IntEnumField(Service)`` returns ``IntEnumFieldInstance[Service]``, and ``enum_type`` and ``to_python_value()`` give ``Service`` instead of ``IntEnum`` (type hints only, no runtime change).
+
 Fixed
 ^^^^^
 - Keep custom ``Prefetch`` lists independent when cloning querysets. (#2373)
