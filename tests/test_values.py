@@ -74,6 +74,22 @@ async def test_values_related_rfk_reuse_query(db):
 
 
 @pytest.mark.asyncio
+async def test_values_list_field_object(db: Any) -> None:
+    tournament = await Tournament.create(name="New Tournament")
+    assert Tournament.name.model_field_name == "name"
+
+    name = await Tournament.filter(id=tournament.id).first().values_list(Tournament.name, flat=True)
+    assert name == "New Tournament"
+
+    rows = await Tournament.all().values_list(Tournament.id, "name")
+    assert rows == [(tournament.id, "New Tournament")]
+
+    assert "name" in dir(Tournament)
+    with pytest.raises(AttributeError, match="has no attribute 'neem'"):
+        _ = Tournament.neem  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
 async def test_values_list_related_rfk(db):
     tournament = await Tournament.create(name="New Tournament")
     await Event.create(name="Test", tournament_id=tournament.id)

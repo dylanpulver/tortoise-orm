@@ -508,6 +508,24 @@ class MetaInfo:
 class ModelMeta(type):
     __slots__ = ()
 
+    def __dir__(cls) -> list[str]:  # To support auto completions in IPython
+        attrs = super().__dir__()
+        if "_meta" in cls.__dict__:
+            attrs = {*attrs, *cls._meta.fields}
+        return sorted(attrs)
+
+    if TYPE_CHECKING:
+        _meta: MetaInfo
+    else:
+
+        def __getattr__(cls, name: str) -> Any:  # To support MyModel.field_name
+            if "_meta" in cls.__dict__:
+                try:
+                    return cls._meta.fields_map[name]
+                except KeyError:
+                    pass
+            raise AttributeError(f"type object {cls.__name__!r} has no attribute {name!r}")
+
     def __new__(cls, name: str, bases: tuple[type, ...], attrs: dict[str, Any]) -> ModelMeta:
         fields_db_projection: dict[str, str] = {}
         meta_class: Model.Meta = attrs.get("Meta", type("Meta", (), {}))

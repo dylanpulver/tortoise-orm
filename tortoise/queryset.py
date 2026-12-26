@@ -58,6 +58,7 @@ if TYPE_CHECKING:  # pragma: nocoverage
     # ``ValuesListQuery[X]`` keeps meaning a query that is not flat.
     from typing_extensions import TypeVar as _TypeVarWithDefault
 
+    from .fields.base import Field as ModelField
     from .filters import FilterInfoDict
     from .models import Model
 
@@ -99,19 +100,21 @@ class QuerySetSingle(Protocol[T_co]):
 
     @overload
     def values_list(
-        self, *fields_: str, flat: Literal[False] = False
+        self, *fields_: str | ModelField[Any], flat: Literal[False] = False
     ) -> ValuesListQuery[Literal[True], Literal[False]]: ...
 
     @overload
     def values_list(
-        self, *fields_: str, flat: Literal[True]
+        self, *fields_: str | ModelField[Any], flat: Literal[True]
     ) -> ValuesListQuery[Literal[True], Literal[True]]: ...
 
     @overload
-    def values_list(self, *fields_: str, flat: bool) -> ValuesListQuery[Literal[True], bool]: ...
+    def values_list(
+        self, *fields_: str | ModelField[Any], flat: bool
+    ) -> ValuesListQuery[Literal[True], bool]: ...
 
     def values_list(
-        self, *fields_: str, flat: bool = False
+        self, *fields_: str | ModelField[Any], flat: bool = False
     ) -> ValuesListQuery[Literal[True], Any]: ...  # pragma: nocoverage
 
     def values(
@@ -732,19 +735,21 @@ class QuerySet(AwaitableQuery[MODEL]):
 
     @overload
     def values_list(
-        self, *fields_: str, flat: Literal[False] = False
+        self, *fields_: str | ModelField[Any], flat: Literal[False] = False
     ) -> ValuesListQuery[Literal[False], Literal[False]]: ...
 
     @overload
     def values_list(
-        self, *fields_: str, flat: Literal[True]
+        self, *fields_: str | ModelField[Any], flat: Literal[True]
     ) -> ValuesListQuery[Literal[False], Literal[True]]: ...
 
     @overload
-    def values_list(self, *fields_: str, flat: bool) -> ValuesListQuery[Literal[False], bool]: ...
+    def values_list(
+        self, *fields_: str | ModelField[Any], flat: bool
+    ) -> ValuesListQuery[Literal[False], bool]: ...
 
     def values_list(
-        self, *fields_: str, flat: bool = False
+        self, *fields_: str | ModelField[Any], flat: bool = False
     ) -> ValuesListQuery[Literal[False], Any]:
         """
         Make QuerySet returns list of tuples for given args instead of objects.
@@ -759,7 +764,9 @@ class QuerySet(AwaitableQuery[MODEL]):
         if self._fields_for_select:
             raise ValueError(".values_list() cannot be used with .only()")
 
-        fields_for_select_list = fields_ or [
+        fields_for_select_list = [
+            field if isinstance(field, str) else field.model_field_name for field in fields_
+        ] or [
             field
             for field in self.model._meta.fields_map
             if field in self.model._meta.fields_db_projection

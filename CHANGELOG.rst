@@ -10,6 +10,10 @@ Changelog
 Unreleased
 ----------
 
+Added
+^^^^^
+- ``values_list()`` accepts field objects as well as names, e.g. ``User.filter(name=name).first().values_list(User.age, flat=True)``. Model classes now expose their fields as attributes (``User.age.model_field_name == "age"``).
+
 Fixed
 ^^^^^
 - Keep custom ``Prefetch`` lists independent when cloning querysets. (#2373)
